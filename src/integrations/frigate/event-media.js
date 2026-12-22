@@ -79,7 +79,7 @@ const normalizeZoneNames = (zones) =>
     .map((zone) => String(zone || "").trim().toLowerCase())
     .filter(Boolean);
 
-const reviewEventMatchesReviewZone = (review, event) => {
+export const frigateEventMatchesReviewZones = (review, event) => {
   const reviewZones = normalizeZoneNames(review?.data?.zones);
   if (!reviewZones.length) return false;
   const eventZones = new Set(normalizeZoneNames(event?.zones));
@@ -117,7 +117,7 @@ export const resolveFrigateReviewMediaEvent = ({
   const zoneMatchedCandidates = candidates.filter(
     (candidate) =>
       candidate.cameraMatches &&
-      reviewEventMatchesReviewZone(review, candidate.event),
+      frigateEventMatchesReviewZones(review, candidate.event),
   );
   const preferredCandidates = zoneMatchedCandidates.length
     ? zoneMatchedCandidates
