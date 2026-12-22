@@ -1,6 +1,7 @@
 import { buildBrowseThumbnailImageMarkup } from "../features/browse/thumbnail.tmpl.js";
 import { buildBrowseAiTitleButtonMarkup } from "../features/browse/ai-description.tmpl.js";
 import { resolveFrigateAiDescription } from "../integrations/frigate/ai-description.js";
+import { frigateEventMatchesReviewZones } from "../integrations/frigate/event-media.js";
 import { escapeHtml, escapeHtmlAttribute } from "../shared/html.js";
 
 const rowText = (t, key, fallback, values = {}) =>
@@ -50,7 +51,23 @@ export function buildReviewListItemModel(review, deps) {
       : null);
   const favEv = mediaEvent;
   const metadataTitle = String(review?.data?.metadata?.title || "").trim();
-  const rawObjects = (review?.data?.objects || []).filter(Boolean);
+  const zoneScopedEventLabels = (
+    Array.isArray(review?.data?.detections) ? review.data.detections : []
+  )
+    .map((eventId) =>
+      typeof findEventById === "function" ? findEventById(eventId) : null,
+    )
+    .filter((event) => frigateEventMatchesReviewZones(review, event))
+    .map((event) => String(event?.label || "").trim().toLowerCase())
+    .filter(Boolean);
+  const zoneScopedLabels = new Set(zoneScopedEventLabels);
+  const rawObjects = (review?.data?.objects || [])
+    .filter(Boolean)
+    .filter(
+      (label) =>
+        !zoneScopedLabels.size ||
+        zoneScopedLabels.has(String(label || "").trim().toLowerCase()),
+    );
   const usesSeverityFallback =
     !rawObjects.length && !mediaEvent?.label;
   if (!rawObjects.length) {
@@ -107,6 +124,7 @@ export function buildReviewListItemModel(review, deps) {
   const subLabelValue =
     reviewSubLabelValue || String(mediaEvent?.sub_label || "").trim();
   const aiDescription = resolveFrigateAiDescription(review);
+  const displayStartTime = mediaEvent?.start_time ?? review?.start_time;
 
   return {
     reviewId: review?.id || "",
@@ -138,14 +156,14 @@ export function buildReviewListItemModel(review, deps) {
       typeof durationLabel === "function"
         ? durationLabel(mediaEvent || review)
         : null,
-    startTime: review?.start_time,
+    startTime: displayStartTime,
     timeLabel:
       typeof formatTime === "function"
-        ? formatTime(review?.start_time)
-        : dateTimeLabel?.(review?.start_time) || "",
+        ? formatTime(displayStartTime)
+        : dateTimeLabel?.(displayStartTime) || "",
     dayLabel:
       typeof formatDay === "function"
-        ? formatDay(review?.start_time)
+        ? formatDay(displayStartTime)
         : "",
   };
 }

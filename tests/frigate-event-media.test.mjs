@@ -96,6 +96,100 @@ test("Frigate media duration includes enabled pre-roll and post-roll", () => {
   assert.equal(resolveFrigateEventMediaDuration(event, false), 12);
 });
 
+test("Frigate review media prefers the event whose zones match the Review zones", () => {
+  const carId = "1797934073.915023-car";
+  const personId = "1797934089.654585-person";
+  const events = new Map([
+    [
+      carId,
+      {
+        id: carId,
+        camera: "camera",
+        start_time: 1797934073.915023,
+        end_time: 1797934075.511138,
+        zones: [],
+        has_clip: true,
+        has_snapshot: true,
+      },
+    ],
+    [
+      personId,
+      {
+        id: personId,
+        camera: "camera",
+        start_time: 1797934089.654585,
+        end_time: 1797934092.929708,
+        zones: ["maison"],
+        has_clip: true,
+        has_snapshot: true,
+      },
+    ],
+  ]);
+
+  const resolved = resolveFrigateReviewMediaEvent({
+    review: {
+      camera: "camera",
+      start_time: 1797934074.114637,
+      end_time: 1797934091.104729,
+      severity: "alert",
+      data: {
+        zones: ["maison"],
+        detections: [carId, personId],
+      },
+    },
+    findEventById: (id) => events.get(id) || null,
+  });
+
+  assert.deepEqual(resolved, {
+    eventId: personId,
+    event: events.get(personId),
+  });
+});
+
+test("Frigate review media keeps existing selection when no event matches Review zones", () => {
+  const carId = "20005.250-car";
+  const personId = "20006.250-person";
+  const events = new Map([
+    [
+      carId,
+      {
+        id: carId,
+        camera: "camera",
+        start_time: 20005,
+        end_time: 20010,
+        zones: [],
+        has_clip: true,
+      },
+    ],
+    [
+      personId,
+      {
+        id: personId,
+        camera: "camera",
+        start_time: 20006,
+        end_time: 20011,
+        zones: ["street"],
+        has_clip: true,
+      },
+    ],
+  ]);
+
+  const resolved = resolveFrigateReviewMediaEvent({
+    review: {
+      camera: "camera",
+      start_time: 20000,
+      end_time: 20020,
+      data: {
+        zones: ["maison"],
+        detections: [carId, personId],
+      },
+    },
+    findEventById: (id) => events.get(id) || null,
+  });
+
+  assert.equal(resolved.eventId, carId);
+});
+
 test("Frigate review media rejects a stale first detection", () => {
   const staleId = "10000.125-stale";
   const currentId = "20005.250-current";
