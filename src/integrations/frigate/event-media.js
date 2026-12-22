@@ -74,6 +74,18 @@ const reviewEventMediaScore = (event = null) =>
   (event?.has_clip === true ? 2 : 0) +
   (event?.has_snapshot === true ? 1 : 0);
 
+const normalizeZoneNames = (zones) =>
+  (Array.isArray(zones) ? zones : [])
+    .map((zone) => String(zone || "").trim().toLowerCase())
+    .filter(Boolean);
+
+const reviewEventMatchesReviewZone = (review, event) => {
+  const reviewZones = normalizeZoneNames(review?.data?.zones);
+  if (!reviewZones.length) return false;
+  const eventZones = new Set(normalizeZoneNames(event?.zones));
+  return reviewZones.some((zone) => eventZones.has(zone));
+};
+
 export const resolveFrigateReviewMediaEvent = ({
   review = null,
   findEventById = () => null,
@@ -98,7 +110,20 @@ export const resolveFrigateReviewMediaEvent = ({
       mediaScore: reviewEventMediaScore(event),
     };
   });
-  const timed = candidates
+  // A Review can contain several detections (for example, a car in the
+  // street and a person entering a configured alert zone). Prefer the
+  // individual event whose own zones match the Review's zones so the alert
+  // thumbnail, clip and duration represent the activity that made it an alert.
+  const zoneMatchedCandidates = candidates.filter(
+    (candidate) =>
+      candidate.cameraMatches &&
+      reviewEventMatchesReviewZone(review, candidate.event),
+  );
+  const preferredCandidates = zoneMatchedCandidates.length
+    ? zoneMatchedCandidates
+    : candidates;
+
+  const timed = preferredCandidates
     .filter(
       (candidate) =>
         candidate.cameraMatches &&
